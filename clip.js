@@ -1,6 +1,6 @@
 // Runs yt-dlp for one clip.
-import { spawn } from 'node:child_process';
-import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { execFile, spawn } from 'node:child_process';
+import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AUDIO, clock, seconds } from './public/lib.js';
@@ -10,10 +10,41 @@ const ENCODE = {
   webm: '-c:v libvpx-vp9 -deadline realtime -cpu-used 6 -row-mt 1 -crf 30 -b:v 0 -c:a libopus -b:a 160k',
 };
 
-export function clipArgs({ id, start, end, format, height }, folder) {
+const YTDLP = process.env.YTDLP ?? 'yt-dlp';
+const COMMON = ['--ignore-config', '--no-playlist', '--js-runtimes', 'node'];
+const MISSING = 'yt-dlp is not installed on the server';
+
+let page = (id) => `https://www.youtube.com/watch?v=${id}`;
+
+// the usual reasons are worth passing on, the rest is ffmpeg talk
+function explain(problem, otherwise) {
+  let why = problem?.match(/^\[youtube\] [\w-]{11}: (.+)/)?.[1];
+  // comes and goes, mostly after many clips in a short time
+  if (why?.includes('not a bot')) return 'YouTube is turning this server away for now. Try again in a few minutes.';
+  return why ?? otherwise;
+}
+
+// { title, length, info }. info is yt-dlp's own, so making the clip need not ask youtube again
+export function findVideo(id) {
+  return new Promise((resolve, reject) => {
+    execFile(YTDLP, [...COMMON, '-J', '--', page(id)], { maxBuffer: 50 * 1024 * 1024, timeout: 60_000 }, (e, info, errors) => {
+      if (e?.code === 'ENOENT') return reject(new Error(MISSING));
+      if (e) {
+        let problem = errors.match(/^ERROR: (.+)/m)?.[1];
+        console.error(problem ?? e.message);
+        return reject(new Error(explain(problem, 'Could not find that video. Try again.')));
+      }
+      let { title, duration } = JSON.parse(info);
+      if (!duration) return reject(new Error('Live videos can only be clipped once they are over'));
+      resolve({ title, length: duration, info });
+    });
+  });
+}
+
+export function clipArgs({ id, start, end, format, height }, folder, infoFile) {
   let range = `${clock(start)} to ${clock(end)}`.replaceAll(':', '-');
   let args = [
-    '--ignore-config', '--no-playlist', '--newline', '--no-mtime', '--js-runtimes', 'node',
+    ...COMMON, '--newline', '--no-mtime',
     '--download-sections', `*${start}-${end}`,
     // without this the clip starts at the nearest keyframe, often seconds off
     '--force-keyframes-at-cuts',
@@ -25,11 +56,11 @@ export function clipArgs({ id, start, end, format, height }, folder) {
   } else {
     args.push('-f', 'bv*+ba/b', '-S', `res:${height},vcodec:h264`, '--merge-output-format', format, '--remux-video', format, '--downloader-args', `ffmpeg_o:${ENCODE[format]}`);
   }
-  return [...args, '--', `https://www.youtube.com/watch?v=${id}`];
+  return infoFile ? [...args, '--load-info-json', infoFile] : [...args, '--', page(id)];
 }
 
 // { done, cancel }. done gives { folder, name }, or throws words for the user
-export function makeClip(clip, onProgress) {
+export function makeClip(clip, info, onProgress) {
   let child = null;
   let cancelled = false;
 
@@ -37,10 +68,13 @@ export function makeClip(clip, onProgress) {
     let folder = await mkdtemp(join(tmpdir(), 'clipking-'));
     try {
       if (cancelled) throw new Error('Cancelled');
+      let infoFile = info ? join(folder, 'info.json') : null;
+      if (info) await writeFile(infoFile, info);
+      if (cancelled) throw new Error('Cancelled');
       let problem = null;
       let code = await new Promise((resolve, reject) => {
-        child = spawn(process.env.YTDLP ?? 'yt-dlp', clipArgs(clip, folder), { stdio: ['ignore', 'pipe', 'pipe'] });
-        child.on('error', () => reject(new Error('yt-dlp is not installed on the server')));
+        child = spawn(YTDLP, clipArgs(clip, folder, infoFile), { stdio: ['ignore', 'pipe', 'pipe'] });
+        child.on('error', () => reject(new Error(MISSING)));
         child.on('close', resolve);
         for (let stream of [child.stdout, child.stderr]) {
           let rest = '';
@@ -60,11 +94,7 @@ export function makeClip(clip, onProgress) {
       let name = (await readdir(folder)).find((f) => f.endsWith(`.${clip.format}`));
       if (code !== 0 || !name) {
         if (problem) console.error(problem);
-        // the usual reasons are worth passing on, the rest is ffmpeg talk
-        let why = problem?.match(/^\[youtube\] [\w-]{11}: (.+)/)?.[1];
-        // comes and goes, mostly after many clips in a short time
-        if (why?.includes('not a bot')) throw new Error('YouTube is turning this server away for now. Try again in a few minutes.');
-        throw new Error(why ?? 'That did not work. Check that the times are inside the video.');
+        throw new Error(explain(problem, 'That did not work. Check that the times are inside the video.'));
       }
       return { folder, name };
     } catch (e) {

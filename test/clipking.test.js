@@ -31,6 +31,14 @@ test('checks what is asked for', () => {
     assert.ok(readClip({ ...good, ...wrong }).error, JSON.stringify(wrong));
 });
 
+test('checks the times against the length of the video', () => {
+  assert.equal(readClip({ ...good, end: '' }, 19).clip.end, 19);
+  assert.equal(readClip({ ...good, end: '0:19' }, 19).clip.end, 19);
+  assert.equal(readClip({ ...good, end: '0:20' }, 19).error, 'This video is only 0:19 long');
+  assert.equal(readClip({ ...good, start: '1:00', end: '' }, 19).error, 'This video is only 0:19 long');
+  assert.ok(readClip({ ...good, start: '0:19', end: '' }, 19).error);
+});
+
 test('the link always comes last, after --', () => {
   let args = clipArgs({ id: '-exec-exec-', start: 5, end: 9.5, format: 'mp3' }, '/tmp/x');
   assert.deepEqual(args.slice(-2), ['--', 'https://www.youtube.com/watch?v=-exec-exec-']);
@@ -70,6 +78,20 @@ test('makes a clip and hands it over with its name', async () => {
   assert.equal(await res.text(), 'clip');
   assert.equal(res.headers.get('content-type'), 'audio/mpeg');
   assert.equal(decodeURIComponent(res.headers.get('content-disposition').split("''")[1]), `Olá (it's) "a" song.mp3`);
+});
+
+test('finds a video first, then holds the clip to its length', async () => {
+  let find = async (id) => (await fetch(`${base}/api/videos/${id}`)).json();
+  assert.deepEqual(await find('found000000'), { title: 'Olá found000000', length: 100 });
+  let link = 'found000000';
+  assert.match((await (await post({ ...good, link, end: '1:41' })).json()).error, /only 1:40 long/);
+  let job = await make({ ...good, link, end: '1:40' });
+  await until(job, (j) => j.state === 'done');
+  // made from what was already looked up
+  assert.equal(await (await fetch(`${base}/api/clips/${job}/file`)).text(), 'clip from info');
+  await fetch(`${base}/api/clips/${job}`, { method: 'DELETE' });
+  assert.equal((await find('missing0000')).error, 'This video is unavailable');
+  assert.match((await find('live0000000')).error, /^Live videos/);
 });
 
 test('says why a video fails', async () => {

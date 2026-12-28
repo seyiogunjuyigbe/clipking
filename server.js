@@ -4,14 +4,16 @@ import { createReadStream } from 'node:fs';
 import { readFile, rm, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, join } from 'node:path';
-import { makeClip } from './clip.js';
-import { readClip } from './public/lib.js';
+import { findVideo, makeClip } from './clip.js';
+import { readClip, videoId } from './public/lib.js';
 
 const PORT = Number(process.env.PORT ?? 8000);
 // only this computer, unless told otherwise
 const HOST = process.env.HOST ?? '127.0.0.1';
 const AT_ONCE = 2;
 const MAX_WAITING = 20;
+const MAX_LOOKUPS = 4;
+const MAX_VIDEOS = 50;
 const KEEP_MS = 30 * 60 * 1000;
 const PAGES = { '/': 'index.html', '/app.js': 'app.js', '/lib.js': 'lib.js', '/style.css': 'style.css' };
 const TYPES = {
@@ -22,6 +24,24 @@ const TYPES = {
 let jobs = new Map();
 let waiting = [];
 let running = 0;
+let videos = new Map(); // id -> { title, length, info }, oldest first
+let lookups = new Map(); // id -> promise of the same
+
+function lookUp(id) {
+  if (videos.has(id)) return videos.get(id);
+  if (lookups.has(id)) return lookups.get(id);
+  if (lookups.size >= MAX_LOOKUPS) throw new Error('Busy right now. Try again in a moment.');
+  let lookup = findVideo(id)
+    .then((video) => {
+      videos.set(id, video);
+      if (videos.size > MAX_VIDEOS) videos.delete(videos.keys().next().value);
+      setTimeout(() => videos.get(id) === video && videos.delete(id), KEEP_MS).unref();
+      return video;
+    })
+    .finally(() => lookups.delete(id));
+  lookups.set(id, lookup);
+  return lookup;
+}
 
 function next() {
   while (running < AT_ONCE && waiting.length) start(waiting.shift());
@@ -30,7 +50,7 @@ function next() {
 async function start(job) {
   running++;
   job.state = 'working';
-  job.work = makeClip(job.clip, (p) => (job.progress = p));
+  job.work = makeClip(job.clip, job.info, (p) => (job.progress = p));
   try {
     job.file = await job.work.done;
     job.state = 'done';
@@ -92,13 +112,25 @@ async function handle(req, res) {
     return;
   }
 
+  let [, video] = pathname.match(/^\/api\/videos\/([\w-]{11})$/) ?? [];
+  if (req.method === 'GET' && video) {
+    try {
+      let { title, length } = await lookUp(video);
+      return send(res, 200, { title, length });
+    } catch (e) {
+      return send(res, 502, { error: e.message });
+    }
+  }
+
   if (req.method === 'POST' && pathname === '/api/clips') {
     // other sites can't send json here without asking first, and this server never says yes
     if (!req.headers['content-type']?.startsWith('application/json')) return send(res, 415, { error: 'Send JSON' });
-    let { clip, error } = readClip((await readJson(req)) ?? {});
+    let body = (await readJson(req)) ?? {};
+    let known = videos.get(videoId(String(body.link ?? '')));
+    let { clip, error } = readClip(body, known?.length);
     if (error) return send(res, 400, { error });
     if (waiting.length >= MAX_WAITING) return send(res, 503, { error: 'Too many clips are waiting. Try again in a few minutes.' });
-    let job = { id: randomUUID(), clip, state: 'waiting', progress: 0 };
+    let job = { id: randomUUID(), clip, info: known?.info, state: 'waiting', progress: 0 };
     jobs.set(job.id, job);
     waiting.push(job);
     next();

@@ -1,6 +1,6 @@
 # ClipKing
 
-Download just the part of a YouTube video you need. Paste a link, type a start and an end, pick a format.
+Download just the part of a YouTube video you need. Paste a link and it finds the video and its length. Then type a start and an end and pick a format.
 
 - Video: MP4 or WebM, up to 1080p, 720p or 480p
 - Audio: MP3, M4A or WAV

@@ -51,14 +51,16 @@ export const AUDIO = ['mp3', 'm4a', 'wav'];
 export const HEIGHTS = [1080, 720, 480];
 export const MAX_SECONDS = 30 * 60;
 
-// what the page sends, checked. gives { clip } or { error } with words for the user
-export function readClip({ link, start, end, format, height } = {}) {
+// what the page sends, checked. gives { clip } or { error } with words for the user.
+// length is the video's, when it is known: then a blank end means the end of the video
+export function readClip({ link, start, end, format, height } = {}, length = null) {
   let id = videoId(String(link ?? ''));
   if (!id) return { error: 'That is not a YouTube link' };
   let from = String(start ?? '').trim() ? seconds(String(start)) : 0;
   if (from === null) return { error: 'Start should look like 1:15' };
-  let to = seconds(String(end ?? ''));
+  let to = length && !String(end ?? '').trim() ? length : seconds(String(end ?? ''));
   if (to === null) return { error: 'End should look like 1:15' };
+  if (length && Math.max(from, to) > length) return { error: `This video is only ${clock(length)} long` };
   if (to <= from) return { error: 'End has to come after start' };
   if (to - from > MAX_SECONDS) return { error: `A clip can be up to ${MAX_SECONDS / 60} minutes long` };
   if (![...VIDEO, ...AUDIO].includes(format)) return { error: 'Pick a format' };

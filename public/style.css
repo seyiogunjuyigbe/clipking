@@ -45,12 +45,14 @@ fieldset {
   border: 0;
 }
 
-#fields {
+#fields,
+#options {
   display: grid;
   gap: 20px;
 }
 
-#fields:disabled {
+#fields:disabled,
+#fields:enabled #options:disabled {
   opacity: 0.5;
 }
 
@@ -58,6 +60,33 @@ fieldset {
 legend {
   padding: 0;
   font-weight: 600;
+}
+
+#video {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+#video > div {
+  min-width: 0;
+}
+
+#thumb {
+  flex: none;
+  border-radius: 8px;
+  background: var(--raised);
+  object-fit: cover;
+}
+
+#title {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+#length {
+  color: var(--quiet);
 }
 
 .times {
