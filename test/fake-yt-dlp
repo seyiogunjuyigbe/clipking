@@ -1,0 +1,21 @@
+#!/usr/bin/env node
+// stands in for yt-dlp: the video id picks what happens
+import { writeFileSync } from 'node:fs';
+let args = process.argv.slice(2);
+let folder = args[args.indexOf('-P') + 1];
+let link = args.at(-1);
+let ext = args.includes('-x') ? args[args.indexOf('--audio-format') + 1] : args[args.indexOf('--remux-video') + 1];
+if (link.endsWith('missing0000')) {
+  console.error('ERROR: [youtube] missing0000: This video is unavailable');
+  process.exit(1);
+}
+if (link.endsWith('robot000000')) {
+  console.error('ERROR: [youtube] robot000000: Sign in to confirm you’re not a bot. Use --cookies');
+  process.exit(1);
+}
+if (link.endsWith('slow0000000')) {
+  process.stderr.write('frame=1 time=00:00:01.00 speed=1x\r');
+  setTimeout(() => {}, 20000);
+} else {
+  writeFileSync(`${folder}/Olá (it's) "a" song.${ext}`, 'clip');
+}

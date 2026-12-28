@@ -1,30 +1,28 @@
 # ClipKing
 
-Loop any part of a YouTube video, from A to B: **[open ClipKing](https://seyiogunjuyigbe.github.io/clipking/)**
+Download just the part of a YouTube video you need. Paste a link, type a start and an end, pick a format.
 
-- Set A and B while the video plays, type the times, or nudge them by a tenth of a second.
-- Slow it down or speed it up, from 0.5× to 1.5×.
-- Share a loop: the page address holds the video, the loop and the speed.
+- Video: MP4 or WebM, up to 1080p, 720p or 480p
+- Audio: MP3, M4A or WAV
+- Up to 30 minutes per clip
 
-| Key | Does |
-| --- | --- |
-| `[` | Set A |
-| `]` | Set B and start looping |
-| `\` | Clear |
-| `Space` | Play or pause |
+## Run it
 
-Some videos, often official music, only play on YouTube itself, so they can't be looped here.
-
-"Clip in Mac app" opens a separate Mac app, which is not released yet.
-
-## Run it yourself
-
-Plain files in `docs`, with nothing to build:
+You need [Node](https://nodejs.org) 20 or newer, [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [ffmpeg](https://ffmpeg.org). On a Mac:
 
 ```
-python3 -m http.server 8000 -d docs
+brew install node yt-dlp ffmpeg
+npm start
 ```
 
-Then open http://localhost:8000. Tests: `node --test test/web.test.mjs`
+Then open http://localhost:8000. There is nothing else to install.
 
-Not affiliated with YouTube or Google.
+Only your own computer can open it. Set `HOST=0.0.0.0` to let others on your network in, and `PORT` to use another port. There is no login, so anyone who can reach it can use it.
+
+Finished clips stay on the server for 30 minutes, then they are deleted.
+
+If clips stop working, update yt-dlp first: YouTube changes often.
+
+Tests: `npm test`
+
+Only download videos you have the right to. Not affiliated with YouTube or Google.

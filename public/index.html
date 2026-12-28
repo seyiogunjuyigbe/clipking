@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClipKing: download part of a YouTube video</title>
+<meta name="description" content="Download part of a YouTube video, from one time to another, as MP4, WebM, MP3, M4A or WAV.">
+<meta name="theme-color" content="#0e0e11">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23222226'/><path d='M8 9v14M24 9v14M8 16h16' stroke='%23ff941f' stroke-width='3.5' stroke-linecap='round'/></svg>">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<main>
+  <h1>ClipKing</h1>
+  <p class="intro">Download just the part of a YouTube video you need.</p>
+
+  <form id="form" novalidate>
+    <fieldset id="fields">
+      <label class="field">Link
+        <input name="link" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="Paste a YouTube link">
+      </label>
+      <div class="times">
+        <label class="field">Start
+          <input name="start" type="text" autocomplete="off" placeholder="0:00">
+        </label>
+        <label class="field">End
+          <input name="end" type="text" autocomplete="off" placeholder="1:15">
+        </label>
+      </div>
+      <fieldset>
+        <legend>Format</legend>
+        <div class="choices">
+          <label><input type="radio" name="format" value="mp4" checked><span>MP4</span></label>
+          <label><input type="radio" name="format" value="webm"><span>WebM</span></label>
+          <label><input type="radio" name="format" value="mp3"><span>MP3</span></label>
+          <label><input type="radio" name="format" value="m4a"><span>M4A</span></label>
+          <label><input type="radio" name="format" value="wav"><span>WAV</span></label>
+        </div>
+      </fieldset>
+      <fieldset id="quality">
+        <legend>Quality, at most</legend>
+        <div class="choices">
+          <label><input type="radio" name="height" value="1080" checked><span>1080p</span></label>
+          <label><input type="radio" name="height" value="720"><span>720p</span></label>
+          <label><input type="radio" name="height" value="480"><span>480p</span></label>
+        </div>
+      </fieldset>
+    </fieldset>
+
+    <p id="message" role="alert"></p>
+    <button id="go" class="main">Download</button>
+    <div id="working" hidden>
+      <div class="bar">
+        <span id="state" role="status"></span>
+        <progress id="progress" max="1" aria-labelledby="state"></progress>
+      </div>
+      <button id="cancel" type="button">Cancel</button>
+    </div>
+  </form>
+
+  <div id="result" role="status" hidden>
+    <span id="name"></span>
+    <a id="save" download>Save again</a>
+  </div>
+
+  <p class="small">Only download videos you have the right to.</p>
+</main>
+</body>
+</html>
