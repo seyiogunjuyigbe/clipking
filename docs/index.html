@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- YouTube refuses to play in a page that hides where it is -->
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>ClipKing: loop part of a YouTube video</title>
+<meta name="description" content="Loop any part of a YouTube video from A to B, slow it down and share the loop as a link.">
+<meta name="theme-color" content="#0e0e11">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23222226'/><path d='M8 9v14M24 9v14M8 16h16' stroke='%23ff941f' stroke-width='3.5' stroke-linecap='round'/></svg>">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<main>
+  <h1>ClipKing</h1>
+  <p class="intro">Loop one part of a YouTube video, from A to B.</p>
+
+  <form id="open">
+    <input id="link" type="text" inputmode="url" autocomplete="off" spellcheck="false" aria-label="YouTube link" placeholder="Paste a YouTube link">
+    <button class="main">Open</button>
+  </form>
+
+  <p id="message" role="status"></p>
+
+  <div id="loop">
+    <div id="video"><div id="player"></div></div>
+
+    <div class="row">
+      <button id="play" type="button" disabled>Play</button>
+      <input id="seek" type="range" disabled min="0" max="0" step="0.01" value="0" aria-label="Position">
+      <span id="now">0:00.00</span>
+    </div>
+
+    <div class="points">
+      <div class="point">
+        <button id="set-a" type="button" disabled title="Loop from here ([)">Set A</button>
+        <button type="button" data-nudge="a" data-by="-0.1" aria-label="A a tenth earlier">−</button>
+        <input id="a" type="text" autocomplete="off" aria-label="A, where the loop starts" placeholder="0:00">
+        <button type="button" data-nudge="a" data-by="0.1" aria-label="A a tenth later">+</button>
+      </div>
+      <div class="point">
+        <button id="set-b" type="button" disabled title="Loop to here (])">Set B</button>
+        <button type="button" data-nudge="b" data-by="-0.1" aria-label="B a tenth earlier">−</button>
+        <input id="b" type="text" autocomplete="off" aria-label="B, where the loop ends" placeholder="0:00">
+        <button type="button" data-nudge="b" data-by="0.1" aria-label="B a tenth later">+</button>
+      </div>
+    </div>
+
+    <div class="row wrap">
+      <div id="speeds" role="group" aria-label="Speed"></div>
+      <span class="gap"></span>
+      <button id="clear" type="button">Clear</button>
+      <button id="share" type="button">Copy link</button>
+      <button id="clip" type="button">Clip in Mac app</button>
+    </div>
+
+    <p class="keys"><kbd>[</kbd> set A <kbd>]</kbd> set B <kbd>\</kbd> clear <kbd>Space</kbd> play or pause</p>
+  </div>
+</main>
+</body>
+</html>
